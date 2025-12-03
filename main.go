@@ -34,16 +34,22 @@ func main() {
 	dc.DrawRectangle(0, 0, float64(width), float64(height))
 	dc.Fill()
 
-	// Загружаем шрифт в зависимости от ОС
-	loadFont(dc, 120)
+	// Загружаем шрифт в зависимости от ОС для времени
+	if !loadFont(dc, 120) {
+		fmt.Println("Предупреждение: не удалось загрузить шрифт, используется встроенный")
+	}
 
 	// Рисуем время большими буквами в центре
 	dc.SetRGB(0.4, 0.8, 1.0) // Светло-голубой цвет
 	dc.DrawStringAnchored(timeStr, float64(width)/2, float64(height)/2-50, 0.5, 0.5)
 
+	// Загружаем шрифт для даты
+	if !loadFont(dc, 60) {
+		fmt.Println("Предупреждение: не удалось загрузить шрифт для даты")
+	}
+
 	// Рисуем дату под временем
 	dc.SetRGB(0.6, 0.9, 1.0) // Немного другой оттенок
-	loadFont(dc, 60)
 	dc.DrawStringAnchored(dateStr, float64(width)/2, float64(height)/2+80, 0.5, 0.5)
 
 	// Получаем путь к рабочему столу (кроссплатформенный)
@@ -109,7 +115,8 @@ func getDesktopPath() (string, error) {
 }
 
 // loadFont загружает шрифт в зависимости от ОС
-func loadFont(dc *gg.Context, size float64) {
+// Возвращает true если шрифт успешно загружен, false в противном случае
+func loadFont(dc *gg.Context, size float64) bool {
 	var fontPaths []string
 
 	switch runtime.GOOS {
@@ -118,6 +125,7 @@ func loadFont(dc *gg.Context, size float64) {
 			"/System/Library/Fonts/Helvetica.ttc",
 			"/System/Library/Fonts/Supplemental/Arial.ttf",
 			"/Library/Fonts/Arial.ttf",
+			"/System/Library/Fonts/Supplemental/Helvetica.ttc",
 		}
 	case "windows":
 		windir := os.Getenv("WINDIR")
@@ -135,6 +143,7 @@ func loadFont(dc *gg.Context, size float64) {
 			"/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
 			"/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
 			"/usr/share/fonts/TTF/DejaVuSans.ttf",
+			"/usr/share/fonts/truetype/ubuntu/Ubuntu-R.ttf",
 		}
 	default:
 		// Пробуем стандартные пути
@@ -145,13 +154,17 @@ func loadFont(dc *gg.Context, size float64) {
 
 	// Пробуем загрузить шрифт из списка
 	for _, fontPath := range fontPaths {
-		if err := dc.LoadFontFace(fontPath, size); err == nil {
-			return
+		if _, err := os.Stat(fontPath); err == nil {
+			if err := dc.LoadFontFace(fontPath, size); err == nil {
+				return true
+			}
 		}
 	}
 
-	// Если ни один шрифт не найден, используем встроенный
-	dc.SetFontFace(nil)
+	// Если ни один шрифт не найден, пробуем использовать встроенный шрифт
+	// Библиотека gg имеет встроенный шрифт, который будет использован автоматически
+	// Просто не устанавливаем шрифт явно
+	return false
 }
 
 // setWallpaper устанавливает обои в зависимости от ОС
